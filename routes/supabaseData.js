@@ -25,6 +25,10 @@ const respondSupabaseError = (res, resource, operation, error) => {
   });
   return res.status(503).json({
     error: `Unable to ${operation} ${resource.toLowerCase()} from Supabase`,
+    details: {
+      code: error?.code || 'SUPABASE_REQUEST_FAILED',
+      message: String(error?.message || 'Unknown Supabase error').slice(0, 240),
+    },
   });
 };
 

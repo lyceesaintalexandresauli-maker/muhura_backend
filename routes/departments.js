@@ -2,31 +2,48 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { authenticateToken, authorizeRoles } = require('./auth');
+const { getSupabaseClientOrRespond, respondSupabaseError } = require('./supabaseData');
 const adminOnly = [authenticateToken, authorizeRoles('admin')];
 
 // Get all departments
 router.get('/', async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM departments ORDER BY name');
-    res.json(result.rows);
+    const supabase = getSupabaseClientOrRespond(res, 'Departments');
+    if (!supabase) return;
+
+    const { data, error } = await supabase
+      .from('departments')
+      .select('*')
+      .order('name', { ascending: true });
+    if (error) return respondSupabaseError(res, 'Departments', 'load', error);
+    return res.json(data);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Server error' });
+    return respondSupabaseError(res, 'Departments', 'load', err);
   }
 });
 
 // Get department by id
 router.get('/:id', async (req, res) => {
   try {
-    const { id } = req.params;
-    const result = await pool.query('SELECT * FROM departments WHERE id::text = $1 OR code = $1', [id]);
-    if (result.rows.length === 0) {
+    const supabase = getSupabaseClientOrRespond(res, 'Departments');
+    if (!supabase) return;
+
+    const id = req.params.id;
+    let query = supabase.from('departments').select('*');
+    if (/^\d+$/.test(id)) {
+      query = query.or(`id.eq.${id},code.eq.${id}`);
+    } else {
+      query = query.eq('code', id);
+    }
+
+    const { data, error } = await query.maybeSingle();
+    if (error) return respondSupabaseError(res, 'Departments', 'load', error);
+    if (!data) {
       return res.status(404).json({ error: 'Department not found' });
     }
-    res.json(result.rows[0]);
+    return res.json(data);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Server error' });
+    return respondSupabaseError(res, 'Departments', 'load', err);
   }
 });
 
