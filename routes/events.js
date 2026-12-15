@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { authenticateToken, authorizeRoles } = require('./auth');
+const { getSupabaseClientOrRespond, respondSupabaseError } = require('./supabaseData');
 const adminOnly = [authenticateToken, authorizeRoles('admin')];
 const MAX_PAGE_SIZE = 50;
 
@@ -16,35 +17,48 @@ const cleanText = (value, maxLen = 1000) => {
   return String(value).trim().replace(/\s+/g, ' ').slice(0, maxLen);
 };
 
+const parseOffset = (value) => {
+  if (value === undefined) return 0;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) return null;
+  return parsed;
+};
+
 router.get('/', async (req, res) => {
   try {
     const limitRaw = parsePositiveInt(req.query.limit);
     const limit = Math.min(limitRaw || 20, MAX_PAGE_SIZE);
-    const search = cleanText(req.query.search, 80);
+    const offset = parseOffset(req.query.offset);
+    if (offset === null) {
+      return res.status(400).json({ error: 'Invalid event offset' });
+    }
+
+    const search = cleanText(req.query.search, 80)
+      .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     const category = cleanText(req.query.category, 50);
+    const supabase = getSupabaseClientOrRespond(res, 'Events');
+    if (!supabase) return;
 
-    const conditions = [];
-    const values = [];
-
+    let query = supabase
+      .from('events')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1);
     if (search) {
-      values.push(`%${search}%`);
-      conditions.push(`(title ILIKE $${values.length} OR description ILIKE $${values.length})`);
+      const pattern = `"%${search}%"`;
+      query = query.or(`title.ilike.${pattern},description.ilike.${pattern}`);
     }
     if (category) {
-      values.push(category);
-      conditions.push(`category ILIKE $${values.length}`);
+      query = query.ilike('category', category);
     }
 
-    values.push(limit);
-    const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-    const result = await pool.query(
-      `SELECT * FROM events ${whereClause} ORDER BY created_at DESC LIMIT $${values.length}`,
-      values
-    );
-    return res.json(result.rows);
+    const { data, error } = await query;
+    if (error) return respondSupabaseError(res, 'Events', 'load', error);
+    return res.json(data);
   } catch (err) {
-    console.error(err);
-    return res.status(500).json({ error: 'Server error' });
+    return respondSupabaseError(res, 'Events', 'load', err);
   }
 });
 
@@ -54,14 +68,21 @@ router.get('/:id', async (req, res) => {
     if (!id) {
       return res.status(400).json({ error: 'Invalid event id' });
     }
-    const result = await pool.query('SELECT * FROM events WHERE id = $1', [id]);
-    if (result.rows.length === 0) {
+    const supabase = getSupabaseClientOrRespond(res, 'Events');
+    if (!supabase) return;
+
+    const { data, error } = await supabase
+      .from('events')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) return respondSupabaseError(res, 'Events', 'load', error);
+    if (!data) {
       return res.status(404).json({ error: 'Event not found' });
     }
-    return res.json(result.rows[0]);
+    return res.json(data);
   } catch (err) {
-    console.error(err);
-    return res.status(500).json({ error: 'Server error' });
+    return respondSupabaseError(res, 'Events', 'load', err);
   }
 });
 

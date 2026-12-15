@@ -2,44 +2,63 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { authenticateToken, authorizeRoles } = require('./auth');
+const { getSupabaseClientOrRespond, respondSupabaseError } = require('./supabaseData');
 
 const adminOnly = [authenticateToken, authorizeRoles('admin')];
 
 // Get all staff
 router.get('/', async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM staff ORDER BY name');
-    res.json(result.rows);
+    const supabase = getSupabaseClientOrRespond(res, 'Staff');
+    if (!supabase) return;
+
+    const { data, error } = await supabase
+      .from('staff')
+      .select('*')
+      .order('name', { ascending: true });
+    if (error) return respondSupabaseError(res, 'Staff', 'load', error);
+    return res.json(data);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Server error' });
+    return respondSupabaseError(res, 'Staff', 'load', err);
   }
 });
 
 // Get staff by department
 router.get('/department/:dept', async (req, res) => {
   try {
-    const { dept } = req.params;
-    const result = await pool.query('SELECT * FROM staff WHERE department = $1 ORDER BY name', [dept]);
-    res.json(result.rows);
+    const supabase = getSupabaseClientOrRespond(res, 'Staff');
+    if (!supabase) return;
+
+    const { data, error } = await supabase
+      .from('staff')
+      .select('*')
+      .eq('department', req.params.dept)
+      .order('name', { ascending: true });
+    if (error) return respondSupabaseError(res, 'Staff', 'load', error);
+    return res.json(data);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Server error' });
+    return respondSupabaseError(res, 'Staff', 'load', err);
   }
 });
 
 // Get staff by ID
 router.get('/:id', async (req, res) => {
   try {
-    const { id } = req.params;
-    const result = await pool.query('SELECT * FROM staff WHERE id = $1', [id]);
-    if (result.rows.length === 0) {
+    const supabase = getSupabaseClientOrRespond(res, 'Staff');
+    if (!supabase) return;
+
+    const { data, error } = await supabase
+      .from('staff')
+      .select('*')
+      .eq('id', req.params.id)
+      .maybeSingle();
+    if (error) return respondSupabaseError(res, 'Staff', 'load', error);
+    if (!data) {
       return res.status(404).json({ error: 'Staff member not found' });
     }
-    res.json(result.rows[0]);
+    return res.json(data);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Server error' });
+    return respondSupabaseError(res, 'Staff', 'load', err);
   }
 });
 

@@ -1,6 +1,6 @@
 # School Website Backend
 
-Node.js and PostgreSQL backend for the Lycee Saint Alexandre Sauli de Muhura school website.
+Node.js backend for the Lycee Saint Alexandre Sauli de Muhura school website, using PostgreSQL and Supabase.
 
 ## Setup
 
@@ -27,7 +27,9 @@ Node.js and PostgreSQL backend for the Lycee Saint Alexandre Sauli de Muhura sch
 
 ## Security Notes
 
-- Backend uses PostgreSQL (`pg`) only.
+- Most application data and management operations use PostgreSQL (`pg`); public staff and event reads use the Supabase server client.
+- Staff and event reads require `SUPABASE_URL` and the server-only `SUPABASE_SERVICE_ROLE_KEY`. Never expose the service-role key to a frontend.
+- Other PostgreSQL-backed routes still require a valid `DATABASE_URL` (or `DB_*` settings). `/api/health` reports Supabase configuration even when the PostgreSQL connection fails.
 - Helmet security headers, anti-parameter-pollution, request size limits, and rate limiting are enabled.
 - Roles: `admin`, `teacher`, `secretary`, `dos` (staff), and `parent`.
 - Parents use email/password accounts to look up published results by student name and program.
@@ -49,7 +51,7 @@ Node.js and PostgreSQL backend for the Lycee Saint Alexandre Sauli de Muhura sch
 - `DELETE /api/content/:id` - Delete content
 
 ### Events
-- `GET /api/events` - Get all events
+- `GET /api/events?limit=20&offset=0` - Get a page of events; supports optional `search` and `category` filters
 - `POST /api/events` - Create event
 - `PUT /api/events/:id` - Update event
 - `DELETE /api/events/:id` - Delete event
@@ -61,7 +63,7 @@ Node.js and PostgreSQL backend for the Lycee Saint Alexandre Sauli de Muhura sch
 - `DELETE /api/announcements/:id` - Delete announcement
 
 ### Staff
-- `GET /api/staff` - Get all staff
+- `GET /api/staff` - Get all staff from Supabase
 - `GET /api/staff/department/:dept` - Get staff by department
 - `POST /api/staff` - Create staff member
 - `PUT /api/staff/:id` - Update staff member

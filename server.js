@@ -186,22 +186,29 @@ app.get('/', (req, res) => {
 });
 
 app.get('/api/health', async (req, res) => {
+  const supabase = getSupabaseConfigStatus();
+  const supabaseStatus = {
+    url_configured: Boolean(supabase.resolvedUrl),
+    anon_configured: supabase.anonConfigured,
+    service_role_configured: supabase.serviceRoleConfigured,
+    storage_bucket: supabase.storageBucket,
+    issues: supabase.issues,
+  };
+
   try {
     await pool.query('SELECT 1');
-    const supabase = getSupabaseConfigStatus();
     res.json({
       status: 'ok',
       db: 'connected',
-      supabase: {
-        url_configured: Boolean(supabase.resolvedUrl),
-        anon_configured: supabase.anonConfigured,
-        service_role_configured: supabase.serviceRoleConfigured,
-        storage_bucket: supabase.storageBucket,
-        issues: supabase.issues,
-      }
+      supabase: supabaseStatus,
     });
   } catch (err) {
-    res.status(500).json({ status: 'error', db: 'disconnected', message: err.message });
+    res.status(500).json({
+      status: 'error',
+      db: 'disconnected',
+      message: err.message,
+      supabase: supabaseStatus,
+    });
   }
 });
 
