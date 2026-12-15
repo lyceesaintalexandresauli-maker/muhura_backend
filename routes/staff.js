@@ -14,8 +14,7 @@ router.get('/', async (req, res) => {
 
     const { data, error } = await supabase
       .from('staff')
-      .select('*')
-      .order('name', { ascending: true });
+      .select('*');
     if (error) return respondSupabaseError(res, 'Staff', 'load', error);
     return res.json(data);
   } catch (err) {
