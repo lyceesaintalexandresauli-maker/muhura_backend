@@ -30,7 +30,7 @@ Node.js backend for the Lycee Saint Alexandre Sauli de Muhura school website, us
 
 - Most application data and management operations use PostgreSQL (`pg`); public staff and event reads use the Supabase server client.
 - Staff and event reads require `SUPABASE_URL` and the server-only `SUPABASE_SERVICE_ROLE_KEY`. Never expose the service-role key to a frontend.
-- Other PostgreSQL-backed routes still require a valid `DATABASE_URL` (or `DB_*` settings). `/api/health` reports Supabase configuration even when the PostgreSQL connection fails.
+- Other PostgreSQL-backed routes and protected-account profile lookups still require a valid `DATABASE_URL` (or `DB_*` settings). Set Render's `DATABASE_URL` to the current PostgreSQL connection string for the same Supabase project; an invalid database password prevents admin operations such as creating announcements. `/api/health` reports Supabase configuration even when the PostgreSQL connection fails.
 - Helmet security headers, anti-parameter-pollution, request size limits, and rate limiting are enabled.
 - Roles: `admin`, `teacher`, `secretary`, `dos` (staff), and `parent`.
 - Parents use email/password accounts to look up published results by student name and program.

@@ -161,30 +161,41 @@ const authenticateToken = async (req, res, next) => {
     return respondSupabaseConfigError(res, 'auth');
   }
 
+  let authUser;
   try {
     const supabase = getSupabaseAuthClient();
     const { data, error } = await supabase.auth.getUser(token);
     if (error || !data?.user) {
       return res.status(401).json({ error: 'Invalid or expired Supabase session' });
     }
-
-    const profile = await ensureLocalProfileForAuthUser(data.user);
-    if (!profile) {
-      return res.status(403).json({ error: 'No staff profile is linked to this Supabase account' });
-    }
-
-    if (!profile.is_active) {
-      return res.status(403).json({ error: 'Account is disabled' });
-    }
-
-    req.supabaseAccessToken = token;
-    req.supabaseUser = data.user;
-    req.user = buildUserContext(profile, data.user);
-    return next();
+    authUser = data.user;
   } catch (err) {
-    console.error('[Auth] Token verification failed:', err.message);
-    return respondSupabaseConfigError(res, 'auth');
+    console.error('[Auth] Supabase token verification failed:', err.message);
+    if (!canUseSupabaseAuthClient()) {
+      return respondSupabaseConfigError(res, 'auth');
+    }
+    return res.status(503).json({ error: 'Supabase authentication service is temporarily unavailable' });
   }
+
+  let profile;
+  try {
+    profile = await ensureLocalProfileForAuthUser(authUser);
+  } catch (err) {
+    console.error('[Auth] User profile lookup failed:', err.message);
+    return res.status(503).json({ error: 'User profile service is temporarily unavailable' });
+  }
+  if (!profile) {
+    return res.status(403).json({ error: 'No staff profile is linked to this Supabase account' });
+  }
+
+  if (!profile.is_active) {
+    return res.status(403).json({ error: 'Account is disabled' });
+  }
+
+  req.supabaseAccessToken = token;
+  req.supabaseUser = authUser;
+  req.user = buildUserContext(profile, authUser);
+  return next();
 };
 
 const authorizeRoles =
