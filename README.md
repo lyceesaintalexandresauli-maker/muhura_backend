@@ -16,6 +16,7 @@ Node.js backend for the Lycee Saint Alexandre Sauli de Muhura school website, us
 4. Set up PostgreSQL database:
    - Create a database named `school_db`
    - Run `schema.sql` to create tables, or run any new migration files in `migrations/` against an existing database
+   - To align the public Supabase staff and events schema, run `migrations/2026-06-04_public_staff_events.sql` against the same project configured by `SUPABASE_URL`
 
 5. Configure environment variables:
    - Copy `.env` and update with your database credentials
